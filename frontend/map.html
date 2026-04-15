@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VoteChain — Polling Centers Map</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  #mapContainer { width:100%; height:65vh; border-radius:var(--r2); overflow:hidden; border:1px solid var(--border); }
+  .leaflet-popup-content-wrapper { background:var(--card); border:1px solid var(--border); color:var(--tx); }
+  .leaflet-popup-tip { background:var(--card); }
+  #mapHero { position:relative; height:220px; overflow:hidden; }
+  #mapHero > canvas { position:absolute!important; inset:0!important; width:100%!important; height:100%!important; z-index:0!important; }
+  .map-hero-content { position:relative; z-index:2; padding:64px 32px 32px; text-align:center; }
+</style>
+</head>
+<body>
+
+<nav class="navbar">
+  <div class="navbar-logo"><div class="logo-icon">🗳️</div> VoteChain</div>
+  <ul class="nav-links">
+    <li><a href="index.html"      data-i18n="nav_home">Home</a></li>
+    <li><a href="vote.html"       data-i18n="nav_vote">Cast Vote</a></li>
+    <li><a href="dashboard.html"  data-i18n="nav_dashboard">Dashboard</a></li>
+    <li><a href="map.html" class="active" data-i18n="nav_map">Polling Centers</a></li>
+    <li><a href="blockchain.html" data-i18n="nav_blockchain">Blockchain</a></li>
+  </ul>
+  <div class="nav-right">
+    <button class="theme-btn"      id="themeBtn">🌙</button>
+    <button class="lang-btn"       id="langBtn">தமிழ்</button>
+    <button class="anim-toggle-btn" id="animToggleBtn">⏸ Disable Animations</button>
+    <button id="connectWalletBtn">Connect Wallet</button>
+    <button class="btn btn-secondary btn-sm" id="logoutBtn" style="font-size:12px; padding:6px 14px;">🚪 Logout</button>
+  </div>
+</nav>
+<div class="ticker-bar"><div class="ticker-track" id="tickerTrack"></div></div>
+
+<!-- Vanta FOG hero banner -->
+<div id="mapHero">
+  <div class="map-hero-content">
+    <span class="label" style="display:inline-block;margin-bottom:8px;">📍 Geolocation Enabled</span>
+    <h1 class="d3" data-i18n="map_title">Nearby Voting Centers</h1>
+    <p class="bd sm" style="margin-top:8px;">Find your nearest polling station, check live turnout, and get directions.</p>
+  </div>
+</div>
+
+<div style="padding:32px;max-width:1200px;margin:0 auto;">
+
+  <!-- Controls Row -->
+  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:16px;">
+    <div class="map-controls">
+      <button class="map-filter-btn active" onclick="filterMap('all',this)">All Centers</button>
+      <button class="map-filter-btn" onclick="filterMap('open',this)">✅ Open</button>
+      <button class="map-filter-btn" onclick="filterMap('closed',this)">🔴 Closed</button>
+      <button class="map-filter-btn" onclick="filterMap('high',this)">🔥 High Turnout</button>
+      <button class="map-filter-btn" onclick="toggleHeatmap()">🌡️ Heatmap</button>
+    </div>
+    <div style="display:flex;gap:8px;">
+      <button class="btn btn-primary btn-sm" onclick="locateMe()" id="locateBtn">
+        📍 <span data-i18n="map_locate">Find My Location</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- City shortcuts -->
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;">
+    <span class="sm" style="color:var(--tx3);align-self:center;">Jump to:</span>
+    <button class="map-filter-btn" onclick="flyToCity(13.0827,80.2707,12)">🏙️ Central</button>
+    <button class="map-filter-btn" onclick="flyToCity(13.0900,80.2100,14)">Anna Nagar</button>
+    <button class="map-filter-btn" onclick="flyToCity(13.0416,80.2339,14)">T Nagar</button>
+    <button class="map-filter-btn" onclick="flyToCity(12.9750,80.2180,14)">Velachery</button>
+    <button class="map-filter-btn" onclick="flyToCity(12.9249,80.1000,13)">Tambaram</button>
+  </div>
+
+  <!-- Map -->
+  <div id="mapContainer"></div>
+
+  <!-- Stats + Center List -->
+  <div class="grid-2" style="margin-top:24px;gap:20px;">
+    <!-- Map stats overlay -->
+    <div class="card">
+      <div class="h2" style="margin-bottom:16px;">📊 Polling Stats</div>
+      <div class="grid-2" style="gap:12px;">
+        <div class="stat-card" style="padding:16px;">
+          <div class="stat-number" data-count="8" style="font-size:28px;">0</div>
+          <div class="stat-label">Active Centers</div>
+        </div>
+        <div class="stat-card" style="padding:16px;">
+          <div class="stat-number" data-count="2297" style="font-size:28px;color:var(--green);">0</div>
+          <div class="stat-label">Voters Processed</div>
+        </div>
+        <div class="stat-card" style="padding:16px;">
+          <div class="stat-number" data-count="58" data-suffix="%" style="font-size:28px;color:var(--gold);">0</div>
+          <div class="stat-label">Avg Capacity Used</div>
+        </div>
+        <div class="stat-card" style="padding:16px;">
+          <div class="stat-number" data-count="4950" style="font-size:28px;color:var(--accent2);">0</div>
+          <div class="stat-label">Total Capacity</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Nearest centers list -->
+    <div class="card">
+      <div class="h2" style="margin-bottom:16px;" data-i18n="map_centers">Nearby Centers</div>
+      <div id="centersList" style="display:flex;flex-direction:column;gap:10px;">
+        <!-- filled dynamically -->
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<footer>
+  <div class="footer-logo">🗳️ VoteChain</div>
+  <p class="sm" data-i18n="footer_tagline">Blockchain for Transparent Democracies</p>
+</footer>
+
+<div id="toastContainer"></div>
+
+<!-- THREE + Vanta FOG -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/vanta@latest/dist/vanta.fog.min.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.7.0/dist/ethers.umd.min.js"></script>
+
+<!-- Vanta FOG inline init -->
+<script>
+(function() {
+  const el = document.getElementById('mapHero');
+  if (!el || typeof VANTA === 'undefined' || !VANTA.FOG) return;
+  if (localStorage.getItem('vc_animations') === 'off') return;
+  window._vcFog = VANTA.FOG({
+    el, THREE,
+    mouseControls: true,
+    touchControls: true,
+    highlightColor: 0x00e5ff,
+    midtoneColor:   0x7c3aed,
+    lowlightColor:  0x080b14,
+    baseColor:      0x0d1120,
+    blurFactor:     0.6,
+    speed:          1.2,
+    zoom:           0.8,
+  });
+  console.log('%c🌫️ Vanta FOG running', 'color:#7c3aed;font-weight:bold');
+})();
+</script>
+
+<script type="module">
+  import { globalInit, showToast } from './js/app.js';
+  import { initWalletButton } from './js/web3-connect.js';
+  import { initChatbot } from './js/chatbot.js';
+  import { initMap, addCenterMarkers, addHeatmap, locateUser, filterCenters, flyTo, getPollCenters } from './js/map.js';
+  import { checkAuth, logout } from './js/auth-guard.js';
+
+  if (!checkAuth()) throw new Error('redirecting');
+  document.getElementById('logoutBtn')?.addEventListener('click', logout);
+
+  await globalInit({ vantaEffect: null });
+  initWalletButton();
+  initChatbot();
+
+  // Init map
+  const map = initMap('mapContainer', { center: [13.0827, 80.2707], zoom: 12 });
+  addCenterMarkers(getPollCenters(), onCenterSelect);
+  renderCenterList(getPollCenters());
+
+  // Theme sync for map tiles
+  document.getElementById('themeBtn').addEventListener('click', () => {
+    setTimeout(() => { /* map tile layers would update here */ }, 150);
+  });
+
+  window.locateMe = function() {
+    const btn = document.getElementById('locateBtn');
+    btn.innerHTML = '<div class="spinner"></div> Locating…';
+    btn.disabled = true;
+    locateUser(({ lat, lng, nearest }) => {
+      btn.innerHTML = '📍 <span>Find My Location</span>';
+      btn.disabled = false;
+      showToast('Location found! Nearest center: ' + nearest[0].name, 'success');
+      renderCenterList(nearest);
+    });
+  };
+
+  window.filterMap = function(type, btn) {
+    document.querySelectorAll('.map-filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const filtered = filterCenters(type, onCenterSelect);
+    renderCenterList(filtered);
+  };
+
+  let heatOn = false;
+  window.toggleHeatmap = function() {
+    heatOn = !heatOn;
+    if (heatOn) addHeatmap();
+    else { import('./js/map.js').then(m => { if (m._heatLayer) { m._heatLayer.remove(); } }); }
+  };
+
+  window.flyToCity = function(lat, lng, zoom) { flyTo(lat, lng, zoom); };
+
+  function onCenterSelect(center) {
+    const turnout = Math.round((center.processed / center.capacity) * 100);
+    showToast(`${center.name} — ${turnout}% capacity used`, 'info');
+  }
+
+  function renderCenterList(centers) {
+    const list = document.getElementById('centersList');
+    list.innerHTML = centers.slice(0, 6).map(c => {
+      const turnout = Math.round((c.processed / c.capacity) * 100);
+      return `
+        <div class="card" style="padding:12px 16px;cursor:pointer;transition:all .2s;"
+             onclick="import('./js/map.js').then(m=>m.flyTo(${c.lat},${c.lng},15))">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+            <div>
+              <div class="sm" style="font-weight:600;">${c.name}</div>
+              <div class="xs" style="color:var(--tx3);margin-top:2px;">📍 ${c.address}</div>
+            </div>
+            <div style="text-align:right;flex-shrink:0;">
+              <div class="mono xs" style="color:${c.open ? 'var(--green)' : 'var(--red)'};">${c.open ? '● Open' : '● Closed'}</div>
+              <div class="xs" style="color:var(--tx3);margin-top:2px;">${turnout}% full</div>
+            </div>
+          </div>
+          <div class="progress-bar" style="margin-top:8px;height:4px;">
+            <div class="progress-fill" style="width:${turnout}%;background:${turnout>70?'var(--red)':turnout>40?'var(--gold)':'var(--green)'};"></div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  // Anim toggle for FOG
+  document.getElementById('animToggleBtn').addEventListener('click', () => {
+    const off = document.body.classList.contains('no-animations');
+    if (off && window._vcFog) { window._vcFog.destroy(); window._vcFog = null; }
+  });
+</script>
+</body>
+</html>

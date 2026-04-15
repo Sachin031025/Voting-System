@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VoteChain — Admin Portal</title>
+<link rel="stylesheet" href="css/style.css">
+<style>
+  body { background: var(--bg); }
+  .admin-layout { display: grid; grid-template-columns: 220px 1fr; min-height: calc(100vh - 64px); margin-top: 64px; }
+  .admin-sidebar { background: var(--bg2); border-right: 1px solid var(--border); padding: 20px 12px; position: sticky; top: 64px; height: calc(100vh - 64px); overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+  .admin-main { padding: 32px 28px; overflow: hidden; }
+  .section-panel { display: none; }
+  .section-panel.active { display: block; }
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.7); backdrop-filter: blur(8px); z-index: 3000; display: none; align-items: center; justify-content: center; }
+  .modal-overlay.open { display: flex; }
+  .modal-box { background: var(--card); border: 1px solid var(--border); border-radius: var(--r3); padding: 32px; width: 100%; max-width: 520px; animation: fadeUp .3s ease; max-height: 90vh; overflow-y: auto; }
+  .candidate-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+  .cand-card { background: var(--bg3); border: 1px solid var(--border); border-radius: var(--r2); padding: 20px; transition: all .2s; position: relative; }
+  .cand-card:hover { border-color: rgba(0,229,255,.3); }
+  .cand-avatar { width: 52px; height: 52px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-family: var(--font-d); font-size: 20px; font-weight: 800; color: #000; flex-shrink: 0; }
+  .cand-actions { display: flex; gap: 6px; margin-top: 14px; }
+  .voter-row:hover td { background: var(--bg3); }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .login-overlay { position: fixed; inset: 0; background: var(--bg); z-index: 5000; display: flex; align-items: center; justify-content: center; }
+  @media (max-width: 768px) { .admin-layout { grid-template-columns: 1fr; } .admin-sidebar { display: none; } }
+</style>
+</head>
+<body>
+
+<!-- Navbar -->
+<nav class="navbar">
+  <div class="navbar-logo"><div class="logo-icon">🗳️</div> Admin Portal</div>
+  <div class="nav-right" style="gap:12px;">
+    <span class="badge badge-red" id="adminBadge">🔐 Admin</span>
+    <button class="theme-btn" id="themeBtn">🌙</button>
+    <button class="btn btn-danger btn-sm" onclick="adminLogout()">Logout</button>
+  </div>
+</nav>
+
+<!-- Admin Login Overlay -->
+<div class="login-overlay" id="loginOverlay">
+  <div class="card" style="width:100%;max-width:400px;padding:40px;">
+    <div style="text-align:center;margin-bottom:24px;">
+      <div style="font-size:40px;margin-bottom:8px;">🔐</div>
+      <h2 class="d3">Admin Login</h2>
+      <p class="bd sm" style="margin-top:6px;color:var(--tx3);">VoteChain Election Management</p>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:14px;">
+      <div class="form-group">
+        <label class="form-label">Voter ID (Admin)</label>
+        <input class="form-input" id="adminIdInput" placeholder="ADMIN001" value="ADMIN001">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Password</label>
+        <input class="form-input" type="password" id="adminPassInput" placeholder="Admin@2026!" value="Admin@2026!">
+      </div>
+      <div id="loginError" class="xs" style="color:var(--red);display:none;"></div>
+      <button class="btn btn-primary" style="width:100%;justify-content:center;" onclick="adminLogin()">
+        🔐 Login to Admin
+      </button>
+      <div class="xs" style="color:var(--tx3);text-align:center;">
+        Default: ADMIN001 / Admin@2026! · Seed via POST /api/admin/seed
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── MAIN ADMIN LAYOUT ── -->
+<div class="admin-layout">
+
+  <!-- Sidebar -->
+  <aside class="admin-sidebar">
+    <div style="padding:8px 12px;margin-bottom:8px;">
+      <div class="label" style="font-size:10px;">ELECTION MANAGEMENT</div>
+    </div>
+    <div class="sidebar-item active" onclick="showPanel('candidates')">🗳️ Candidates</div>
+    <div class="sidebar-item" onclick="showPanel('voters')">👥 Voters</div>
+    <div class="sidebar-item" onclick="showPanel('stats')">📊 Stats</div>
+    <div class="sidebar-item" onclick="showPanel('audit')">📜 Audit Log</div>
+    <div class="sidebar-divider"></div>
+    <div class="sidebar-item" onclick="window.open('index.html','_blank')">↗ View Site</div>
+    <div class="sidebar-item" onclick="window.open('vote.html','_blank')">↗ Vote Page</div>
+    <div class="sidebar-item" onclick="window.open('results.html','_blank')">↗ Results</div>
+    <div style="margin-top:auto;padding:10px 12px;background:var(--bg3);border-radius:var(--r);font-size:12px;">
+      <div class="label" style="font-size:9px;margin-bottom:4px;">DB STATUS</div>
+      <div id="dbStatus" style="color:var(--tx3);">Checking…</div>
+    </div>
+  </aside>
+
+  <!-- Main content -->
+  <main class="admin-main">
+
+    <!-- ═══ CANDIDATES PANEL ═══ -->
+    <div id="panel-candidates" class="section-panel active">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:24px;flex-wrap:wrap;gap:12px;">
+        <div>
+          <h1 class="d3">🗳️ Candidates</h1>
+          <p class="bd sm" style="margin-top:4px;">Add, edit and remove election candidates. Changes reflect immediately on the vote page.</p>
+        </div>
+        <button class="btn btn-primary" onclick="openAddCandidate()">
+          ＋ Add Candidate
+        </button>
+      </div>
+
+      <!-- Election ID selector -->
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;flex-wrap:wrap;">
+        <label class="form-label" style="margin:0;">Election ID:</label>
+        <select class="form-select" id="electionIdSelect" style="width:auto;" onchange="loadCandidates()">
+          <option value="1">Election #1 — General Election 2026</option>
+          <option value="2">Election #2</option>
+          <option value="3">Election #3</option>
+        </select>
+        <span id="candidateCount" class="badge badge-cyan">0 candidates</span>
+      </div>
+
+      <!-- Candidate cards grid -->
+      <div class="candidate-grid" id="candidateGrid">
+        <div class="cand-card shimmer" style="height:160px;"></div>
+        <div class="cand-card shimmer" style="height:160px;"></div>
+        <div class="cand-card shimmer" style="height:160px;"></div>
+      </div>
+
+      <div id="noCandidates" style="display:none;text-align:center;padding:48px;color:var(--tx3);">
+        <div style="font-size:48px;margin-bottom:12px;">🗳️</div>
+        <div class="h1" style="margin-bottom:8px;">No candidates yet</div>
+        <p class="bd sm" style="margin-bottom:20px;">Add your first candidate using the button above.</p>
+        <button class="btn btn-primary" onclick="openAddCandidate()">＋ Add First Candidate</button>
+      </div>
+    </div>
+
+    <!-- ═══ VOTERS PANEL ═══ -->
+    <div id="panel-voters" class="section-panel">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:24px;flex-wrap:wrap;gap:12px;">
+        <div>
+          <h1 class="d3">👥 Registered Voters</h1>
+          <p class="bd sm" style="margin-top:4px;">All users who registered via the website are saved to MongoDB.</p>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <select class="form-select" id="voterFilter" style="width:auto;" onchange="loadVoters()">
+            <option value="">All Voters</option>
+            <option value="voted">Voted</option>
+            <option value="not_voted">Not Voted</option>
+            <option value="verified">Verified</option>
+          </select>
+          <div class="search-bar" style="width:200px;">
+            <span>🔍</span>
+            <input type="text" placeholder="Search name / ID…" id="voterSearch" oninput="debounceSearch()">
+          </div>
+          <button class="btn btn-secondary btn-sm" onclick="exportVotersCSV()">⬇ CSV</button>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:16px;padding:16px 20px;">
+        <div class="grid-4" style="gap:16px;">
+          <div style="text-align:center;"><div class="stat-number" id="sv-total" style="font-size:24px;">—</div><div class="stat-label">Total Voters</div></div>
+          <div style="text-align:center;"><div class="stat-number" id="sv-voted" style="font-size:24px;color:var(--green);">—</div><div class="stat-label">Voted</div></div>
+          <div style="text-align:center;"><div class="stat-number" id="sv-verified" style="font-size:24px;color:var(--gold);">—</div><div class="stat-label">Verified</div></div>
+          <div style="text-align:center;"><div class="stat-number" id="sv-today" style="font-size:24px;color:var(--accent2);">—</div><div class="stat-label">Registered Today</div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Voter ID</th>
+                <th>Name</th>
+                <th>Email / Phone</th>
+                <th>State</th>
+                <th>Registered</th>
+                <th>Voted?</th>
+                <th>Verified</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="voterTableBody">
+              <tr><td colspan="8" style="text-align:center;color:var(--tx3);padding:24px;">Loading…</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <!-- Pagination -->
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 0 0;flex-wrap:wrap;gap:8px;">
+          <span id="voterPagInfo" class="sm" style="color:var(--tx3);">—</span>
+          <div style="display:flex;gap:6px;">
+            <button class="btn btn-secondary btn-sm" id="prevPageBtn" onclick="changePage(-1)" disabled>← Prev</button>
+            <button class="btn btn-secondary btn-sm" id="nextPageBtn" onclick="changePage(1)">Next →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ STATS PANEL ═══ -->
+    <div id="panel-stats" class="section-panel">
+      <h1 class="d3" style="margin-bottom:24px;">📊 Dashboard Stats</h1>
+      <div class="grid-4" style="margin-bottom:24px;" id="statsGrid">
+        <div class="stat-card shimmer" style="height:100px;"></div>
+        <div class="stat-card shimmer" style="height:100px;"></div>
+        <div class="stat-card shimmer" style="height:100px;"></div>
+        <div class="stat-card shimmer" style="height:100px;"></div>
+      </div>
+      <button class="btn btn-secondary" onclick="loadStats()">🔄 Refresh Stats</button>
+    </div>
+
+    <!-- ═══ AUDIT PANEL ═══ -->
+    <div id="panel-audit" class="section-panel">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:24px;flex-wrap:wrap;gap:12px;">
+        <h1 class="d3">📜 Audit Log</h1>
+        <button class="btn btn-secondary btn-sm" onclick="loadAudit()">🔄 Refresh</button>
+      </div>
+      <div class="card">
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Time</th><th>Action</th><th>Voter ID</th><th>Details</th><th>IP</th></tr></thead>
+            <tbody id="auditBody"><tr><td colspan="5" style="text-align:center;padding:24px;color:var(--tx3);">Loading…</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- ══════════ ADD / EDIT CANDIDATE MODAL ══════════ -->
+<div class="modal-overlay" id="candidateModal">
+  <div class="modal-box">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">
+      <h2 class="h1" id="modalTitle">Add Candidate</h2>
+      <button class="btn-icon" onclick="closeModal()">✕</button>
+    </div>
+    <input type="hidden" id="editCandidateId">
+    <div style="display:flex;flex-direction:column;gap:14px;">
+      <div class="grid-2" style="gap:12px;">
+        <div class="form-group">
+          <label class="form-label">Full Name *</label>
+          <input class="form-input" id="c_name" placeholder="e.g. Arjun Kumar">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Party Name *</label>
+          <input class="form-input" id="c_party" placeholder="e.g. Progressive Alliance">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Manifesto / Description</label>
+        <input class="form-input" id="c_manifesto" placeholder="Key promises and vision">
+      </div>
+      <div class="grid-2" style="gap:12px;">
+        <div class="form-group">
+          <label class="form-label">Party Symbol (emoji)</label>
+          <input class="form-input" id="c_symbol" placeholder="🌹 or text symbol" maxlength="10">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Age</label>
+          <input class="form-input" type="number" id="c_age" placeholder="45" min="25" max="100">
+        </div>
+      </div>
+      <div class="grid-2" style="gap:12px;">
+        <div class="form-group">
+          <label class="form-label">Constituency</label>
+          <input class="form-input" id="c_constituency" placeholder="e.g. Chennai Central">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Qualification</label>
+          <input class="form-input" id="c_qualification" placeholder="e.g. B.Tech, MBA">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Photo URL (optional)</label>
+        <input class="form-input" id="c_photoUrl" placeholder="https://... (leave blank for avatar)">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Election ID</label>
+        <select class="form-select" id="c_electionId">
+          <option value="1">Election #1 — General Election 2026</option>
+          <option value="2">Election #2</option>
+          <option value="3">Election #3</option>
+        </select>
+      </div>
+
+      <div id="modalError" class="xs" style="color:var(--red);display:none;padding:8px;background:rgba(239,68,68,.08);border-radius:var(--r);"></div>
+
+      <div style="display:flex;gap:10px;">
+        <button class="btn btn-secondary" style="flex:1;justify-content:center;" onclick="closeModal()">Cancel</button>
+        <button class="btn btn-primary" style="flex:2;justify-content:center;" id="saveBtn" onclick="saveCandidate()">
+          💾 Save Candidate
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Confirm Delete Modal -->
+<div class="modal-overlay" id="deleteModal">
+  <div class="modal-box" style="max-width:400px;text-align:center;">
+    <div style="font-size:40px;margin-bottom:12px;">🗑️</div>
+    <h2 class="d3" style="margin-bottom:8px;">Remove Candidate?</h2>
+    <p class="bd sm" style="margin-bottom:8px;" id="deleteMsg">This candidate will be removed from the election.</p>
+    <p class="xs" style="color:var(--tx3);margin-bottom:24px;">Voters who already voted for them will retain their transaction.</p>
+    <div style="display:flex;gap:10px;justify-content:center;">
+      <button class="btn btn-secondary" onclick="document.getElementById('deleteModal').classList.remove('open')">Cancel</button>
+      <button class="btn btn-danger" id="confirmDeleteBtn">Yes, Remove</button>
+    </div>
+  </div>
+</div>
+
+<div id="toastContainer"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.7.0/dist/ethers.umd.min.js"></script>
+<script type="module">
+import { globalInit, showToast } from './js/app.js';
+await globalInit({ vantaEffect: null });
+
+const API = 'http://localhost:3001';
+let adminToken = localStorage.getItem('vc_admin_token') || '';
+let voterPage  = 1;
+let voterTotal = 0;
+let searchTimer;
+
+// ── Auto-login check ─────────────────────────────────────────────────
+if (adminToken) {
+  try {
+    const r = await fetch(`${API}/api/auth/me`, { headers: { Authorization: 'Bearer ' + adminToken } });
+    const d = await r.json();
+    if (r.ok && d.voter?.role === 'admin') {
+      document.getElementById('loginOverlay').style.display = 'none';
+      initAdmin();
+    } else {
+      adminToken = '';
+      localStorage.removeItem('vc_admin_token');
+    }
+  } catch { adminToken = ''; }
+}
+
+// ── Login ────────────────────────────────────────────────────────────
+window.adminLogin = async function() {
+  const voterId   = document.getElementById('adminIdInput').value.trim();
+  const password  = document.getElementById('adminPassInput').value;
+  const errEl     = document.getElementById('loginError');
+  errEl.style.display = 'none';
+
+  try {
+    const r = await fetch(`${API}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ voterId, password })
+    });
+    const d = await r.json();
+    if (!r.ok) { errEl.textContent = '❌ ' + d.error; errEl.style.display = 'block'; return; }
+    if (d.voter.role !== 'admin') { errEl.textContent = '❌ This account is not an admin'; errEl.style.display = 'block'; return; }
+
+    adminToken = d.token;
+    localStorage.setItem('vc_admin_token', adminToken);
+    document.getElementById('loginOverlay').style.display = 'none';
+    showToast('Welcome back, Admin 👋', 'success');
+    initAdmin();
+  } catch (e) {
+    errEl.textContent = '❌ Cannot reach backend. Is it running? (node backend/server.js)';
+    errEl.style.display = 'block';
+  }
+};
+
+document.getElementById('adminPassInput')?.addEventListener('keydown', e => { if(e.key==='Enter') window.adminLogin(); });
+
+window.adminLogout = function() {
+  adminToken = '';
+  localStorage.removeItem('vc_admin_token');
+  location.reload();
+};
+
+function authHeaders() {
+  return { 'Content-Type': 'application/json', Authorization: 'Bearer ' + adminToken };
+}
+
+// ── Init all panels ─────────────────────────────────────────────────
+async function initAdmin() {
+  checkDbStatus();
+  await loadCandidates();
+  await loadVoters();
+  await loadStats();
+}
+
+// ── DB Status check ─────────────────────────────────────────────────
+async function checkDbStatus() {
+  try {
+    const r = await fetch(`${API}/api/health`);
+    const d = await r.json();
+    const el = document.getElementById('dbStatus');
+    if (d.db === 'connected') { el.textContent = '🟢 Connected'; el.style.color = 'var(--green)'; }
+    else                       { el.textContent = '🔴 Disconnected'; el.style.color = 'var(--red)'; }
+  } catch { document.getElementById('dbStatus').textContent = '🔴 Backend offline'; }
+}
+
+// ════════════════════════════════════════════════
+//  CANDIDATES
+// ════════════════════════════════════════════════
+const PALETTE = ['linear-gradient(135deg,#00e5ff,#0891b2)', 'linear-gradient(135deg,#7c3aed,#9333ea)', 'linear-gradient(135deg,#fbbf24,#f97316)', 'linear-gradient(135deg,#00e676,#059669)', 'linear-gradient(135deg,#ef4444,#b91c1c)', 'linear-gradient(135deg,#06b6d4,#0e7490)'];
+
+window.loadCandidates = async function() {
+  const elId = document.getElementById('electionIdSelect')?.value || '1';
+  const grid  = document.getElementById('candidateGrid');
+  const none  = document.getElementById('noCandidates');
+  grid.innerHTML = '<div class="cand-card shimmer" style="height:160px;"></div>'.repeat(3);
+  none.style.display = 'none';
+
+  try {
+    const r = await fetch(`${API}/api/candidates?electionId=${elId}`, { headers: authHeaders() });
+    if (!r.ok) throw new Error((await r.json()).error || 'Fetch failed');
+    const { candidates } = await r.json();
+
+    document.getElementById('candidateCount').textContent = `${candidates.length} candidate${candidates.length !== 1 ? 's' : ''}`;
+
+    if (!candidates.length) { grid.innerHTML = ''; none.style.display = 'block'; return; }
+
+    grid.innerHTML = candidates.map((c, i) => `
+      <div class="cand-card" id="ccard-${c._id}">
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">
+          <div class="cand-avatar" style="background:${PALETTE[i % PALETTE.length]};">
+            ${c.photoUrl ? `<img src="${c.photoUrl}" style="width:52px;height:52px;border-radius:50%;object-fit:cover;" onerror="this.style.display='none';this.nextSibling.style.display='block'"><span style="display:none;">${c.name.charAt(0)}</span>` : c.name.charAt(0)}
+          </div>
+          <div style="flex:1;min-width:0;">
+            <div class="h2" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${c.name}</div>
+            <div class="sm" style="color:var(--tx3);">${c.party} ${c.symbol ? '· ' + c.symbol : ''}</div>
+          </div>
+        </div>
+        <p class="bd sm" style="min-height:36px;color:var(--tx2);">${c.manifesto || 'No manifesto provided'}</p>
+        <div style="display:flex;flex-wrap:wrap;gap:5px;margin:10px 0 4px;">
+          ${c.age ? `<span class="badge badge-cyan">Age ${c.age}</span>` : ''}
+          ${c.constituency ? `<span class="badge badge-purple">📍 ${c.constituency}</span>` : ''}
+          ${c.qualification ? `<span class="badge badge-gold">🎓 ${c.qualification}</span>` : ''}
+        </div>
+        <div style="margin-top:8px;display:flex;justify-content:space-between;align-items:center;">
+          <span class="mono xs" style="color:var(--accent);">🗳️ ${c.voteCount || 0} votes</span>
+          <span class="badge badge-green badge-sm">Active</span>
+        </div>
+        <div class="cand-actions">
+          <button class="btn btn-secondary btn-sm" style="flex:1;" onclick="openEditCandidate('${c._id}')">✏️ Edit</button>
+          <button class="btn btn-danger btn-sm" style="flex:1;" onclick="confirmDeleteCandidate('${c._id}','${c.name.replace(/'/g,"\\'")}')">🗑️ Remove</button>
+        </div>
+      </div>
+    `).join('');
+  } catch (e) {
+    grid.innerHTML = `<div class="card" style="grid-column:1/-1;border-color:rgba(239,68,68,.3);color:var(--red);padding:20px;">❌ ${e.message}</div>`;
+  }
+};
+
+// ── Open Add modal ──────────────────────────────
+window.openAddCandidate = function() {
+  clearModal();
+  document.getElementById('modalTitle').textContent = 'Add Candidate';
+  document.getElementById('editCandidateId').value = '';
+  document.getElementById('c_electionId').value = document.getElementById('electionIdSelect').value || '1';
+  document.getElementById('saveBtn').textContent = '➕ Add Candidate';
+  document.getElementById('candidateModal').classList.add('open');
+};
+
+// ── Open Edit modal ─────────────────────────────
+window.openEditCandidate = async function(id) {
+  clearModal();
+  document.getElementById('modalTitle').textContent = 'Edit Candidate';
+  document.getElementById('editCandidateId').value = id;
+  document.getElementById('saveBtn').textContent = '💾 Save Changes';
+
+  try {
+    const r = await fetch(`${API}/api/candidates/${id}`, { headers: authHeaders() });
+    const c = await r.json();
+    document.getElementById('c_name').value         = c.name || '';
+    document.getElementById('c_party').value        = c.party || '';
+    document.getElementById('c_manifesto').value    = c.manifesto || '';
+    document.getElementById('c_symbol').value       = c.symbol || '';
+    document.getElementById('c_age').value          = c.age || '';
+    document.getElementById('c_constituency').value = c.constituency || '';
+    document.getElementById('c_qualification').value= c.qualification || '';
+    document.getElementById('c_photoUrl').value     = c.photoUrl || '';
+    document.getElementById('c_electionId').value   = c.electionId || '1';
+    document.getElementById('candidateModal').classList.add('open');
+  } catch (e) { showToast('Failed to load candidate: ' + e.message, 'error'); }
+};
+
+// ── Save (add or edit) ──────────────────────────
+window.saveCandidate = async function() {
+  const id       = document.getElementById('editCandidateId').value;
+  const name     = document.getElementById('c_name').value.trim();
+  const party    = document.getElementById('c_party').value.trim();
+  const errEl    = document.getElementById('modalError');
+  errEl.style.display = 'none';
+
+  if (!name) { errEl.textContent = '❌ Candidate name is required'; errEl.style.display = 'block'; return; }
+  if (!party) { errEl.textContent = '❌ Party name is required'; errEl.style.display = 'block'; return; }
+
+  const payload = {
+    name,
+    party,
+    manifesto:    document.getElementById('c_manifesto').value.trim(),
+    symbol:       document.getElementById('c_symbol').value.trim(),
+    age:          parseInt(document.getElementById('c_age').value) || undefined,
+    constituency: document.getElementById('c_constituency').value.trim(),
+    qualification:document.getElementById('c_qualification').value.trim(),
+    photoUrl:     document.getElementById('c_photoUrl').value.trim(),
+    electionId:   document.getElementById('c_electionId').value,
+  };
+
+  const saveBtn = document.getElementById('saveBtn');
+  saveBtn.disabled = true;
+  saveBtn.innerHTML = '<div class="spinner"></div> Saving…';
+
+  try {
+    const isEdit = !!id;
+    const url    = isEdit ? `${API}/api/candidates/${id}` : `${API}/api/candidates`;
+    const method = isEdit ? 'PUT' : 'POST';
+
+    const r = await fetch(url, { method, headers: authHeaders(), body: JSON.stringify(payload) });
+    const d = await r.json();
+
+    if (!r.ok) {
+      errEl.textContent = '❌ ' + d.error;
+      errEl.style.display = 'block';
+      saveBtn.disabled = false;
+      saveBtn.textContent = '💾 Save Candidate';
+      return;
+    }
+
+    showToast(isEdit ? `"${name}" updated successfully ✅` : `"${name}" added successfully ✅`, 'success');
+    closeModal();
+    await loadCandidates();
+  } catch (e) {
+    errEl.textContent = '❌ ' + e.message;
+    errEl.style.display = 'block';
+  }
+  saveBtn.disabled = false;
+  saveBtn.textContent = '💾 Save Candidate';
+};
+
+// ── Confirm Delete ──────────────────────────────
+window.confirmDeleteCandidate = function(id, name) {
+  document.getElementById('deleteMsg').textContent = `"${name}" will be removed from the election.`;
+  document.getElementById('confirmDeleteBtn').onclick = () => deleteCandidate(id, name);
+  document.getElementById('deleteModal').classList.add('open');
+};
+
+async function deleteCandidate(id, name) {
+  document.getElementById('deleteModal').classList.remove('open');
+  try {
+    const r = await fetch(`${API}/api/candidates/${id}`, { method: 'DELETE', headers: authHeaders() });
+    const d = await r.json();
+    if (!r.ok) { showToast('❌ ' + d.error, 'error'); return; }
+    showToast(`"${name}" removed from election ✅`, 'success');
+    await loadCandidates();
+  } catch (e) { showToast('❌ ' + e.message, 'error'); }
+}
+
+function clearModal() {
+  ['c_name','c_party','c_manifesto','c_symbol','c_age','c_constituency','c_qualification','c_photoUrl'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+  const errEl = document.getElementById('modalError');
+  if (errEl) errEl.style.display = 'none';
+}
+
+window.closeModal = function() {
+  document.getElementById('candidateModal').classList.remove('open');
+  document.getElementById('deleteModal').classList.remove('open');
+  clearModal();
+};
+
+// ════════════════════════════════════════════════
+//  VOTERS
+// ════════════════════════════════════════════════
+window.loadVoters = async function(resetPage = true) {
+  if (resetPage) voterPage = 1;
+  const search = document.getElementById('voterSearch')?.value.trim() || '';
+  const filter = document.getElementById('voterFilter')?.value || '';
+  const tbody  = document.getElementById('voterTableBody');
+  tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:20px;"><div class="spinner" style="margin:0 auto;"></div></td></tr>';
+
+  let url = `${API}/api/admin/voters?page=${voterPage}&limit=15&search=${encodeURIComponent(search)}`;
+  if (filter === 'voted')     url += '&hasVoted=true';
+  if (filter === 'not_voted') url += '&hasVoted=false';
+  if (filter === 'verified')  url += '&isVerified=true';
+
+  try {
+    const r = await fetch(url, { headers: authHeaders() });
+    if (!r.ok) throw new Error((await r.json()).error || 'Fetch failed');
+    const { voters, total, page, pages } = await r.json();
+
+    voterTotal = total;
+    document.getElementById('voterPagInfo').textContent = `Showing ${((page-1)*15)+1}–${Math.min(page*15,total)} of ${total} voters`;
+    document.getElementById('prevPageBtn').disabled = page <= 1;
+    document.getElementById('nextPageBtn').disabled = page >= pages;
+
+    // Load stats
+    loadVoterStats();
+
+    if (!voters.length) {
+      tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:24px;color:var(--tx3);">No voters found</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = voters.map(v => `
+      <tr class="voter-row">
+        <td><span class="mono xs" style="color:var(--accent);">${v.voterId}</span></td>
+        <td><b>${v.name}</b></td>
+        <td>
+          <div class="xs">${v.email || '—'}</div>
+          <div class="xs" style="color:var(--tx3);">${v.phone || ''}</div>
+        </td>
+        <td class="sm">${v.state || '—'}</td>
+        <td class="xs" style="color:var(--tx3);">${new Date(v.registeredAt).toLocaleDateString()}</td>
+        <td>
+          ${v.hasVoted
+            ? `<span class="badge badge-green">✅ Yes</span><div class="xs mono" style="color:var(--tx3);margin-top:2px;">${v.txHash ? v.txHash.slice(0,10)+'…' : ''}</div>`
+            : '<span class="badge badge-red">❌ No</span>'}
+        </td>
+        <td>
+          ${v.isVerified
+            ? '<span class="badge badge-green">✅ Yes</span>'
+            : `<button class="btn btn-sm" style="padding:3px 8px;font-size:11px;background:rgba(251,191,36,.1);border:1px solid rgba(251,191,36,.3);color:var(--gold);" onclick="verifyVoter('${v._id}')">Verify</button>`}
+        </td>
+        <td>
+          <div style="display:flex;gap:4px;">
+            <button class="btn-icon" style="width:28px;height:28px;" title="Delete" onclick="deleteVoter('${v._id}','${v.voterId}')">🗑️</button>
+          </div>
+        </td>
+      </tr>
+    `).join('');
+  } catch (e) {
+    tbody.innerHTML = `<tr><td colspan="8" style="color:var(--red);padding:16px;text-align:center;">❌ ${e.message}</td></tr>`;
+  }
+};
+
+async function loadVoterStats() {
+  try {
+    const r = await fetch(`${API}/api/admin/stats`, { headers: authHeaders() });
+    const d = await r.json();
+    if (!r.ok) return;
+    document.getElementById('sv-total').textContent    = d.totalVoters || 0;
+    document.getElementById('sv-voted').textContent    = d.voted || 0;
+    document.getElementById('sv-verified').textContent = d.verified || 0;
+    document.getElementById('sv-today').textContent    = d.todayReg || 0;
+  } catch {}
+}
+
+window.changePage = function(delta) {
+  voterPage = Math.max(1, voterPage + delta);
+  loadVoters(false);
+};
+
+window.debounceSearch = function() {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => loadVoters(true), 400);
+};
+
+window.verifyVoter = async function(id) {
+  try {
+    const r = await fetch(`${API}/api/admin/voters/${id}/verify`, { method: 'POST', headers: authHeaders() });
+    const d = await r.json();
+    if (!r.ok) { showToast('❌ ' + d.error, 'error'); return; }
+    showToast('Voter verified ✅', 'success');
+    loadVoters(false);
+  } catch (e) { showToast('❌ ' + e.message, 'error'); }
+};
+
+window.deleteVoter = async function(id, voterId) {
+  if (!confirm(`Delete voter ${voterId}? This cannot be undone.`)) return;
+  try {
+    const r = await fetch(`${API}/api/admin/voters/${id}`, { method: 'DELETE', headers: authHeaders() });
+    const d = await r.json();
+    if (!r.ok) { showToast('❌ ' + d.error, 'error'); return; }
+    showToast('Voter deleted', 'success');
+    loadVoters(false);
+  } catch (e) { showToast('❌ ' + e.message, 'error'); }
+};
+
+window.exportVotersCSV = async function() {
+  try {
+    const r = await fetch(`${API}/api/admin/voters?limit=9999`, { headers: authHeaders() });
+    const { voters } = await r.json();
+    const csv = [
+      'VoterID,Name,Email,Phone,State,Constituency,Registered,Voted,VotedAt,TxHash,Verified',
+      ...voters.map(v => [
+        v.voterId, v.name, v.email||'', v.phone||'', v.state||'', v.constituency||'',
+        new Date(v.registeredAt).toLocaleDateString(),
+        v.hasVoted?'Yes':'No',
+        v.votedAt?new Date(v.votedAt).toLocaleString():'',
+        v.txHash||'',
+        v.isVerified?'Yes':'No'
+      ].join(','))
+    ].join('\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+    a.download = `voters-${Date.now()}.csv`;
+    a.click();
+    showToast('CSV exported ✅', 'success');
+  } catch (e) { showToast('Export failed: ' + e.message, 'error'); }
+};
+
+// ════════════════════════════════════════════════
+//  STATS
+// ════════════════════════════════════════════════
+window.loadStats = async function() {
+  try {
+    const r = await fetch(`${API}/api/admin/stats`, { headers: authHeaders() });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error);
+
+    document.getElementById('statsGrid').innerHTML = `
+      <div class="stat-card"><div class="stat-number" style="font-size:32px;">${d.totalVoters}</div><div class="stat-label">Total Voters (DB)</div></div>
+      <div class="stat-card"><div class="stat-number" style="font-size:32px;color:var(--green);">${d.voted}</div><div class="stat-label">Voted</div></div>
+      <div class="stat-card"><div class="stat-number" style="font-size:32px;color:var(--gold);">${d.turnout}%</div><div class="stat-label">Turnout</div></div>
+      <div class="stat-card"><div class="stat-number" style="font-size:32px;color:var(--accent2);">${d.totalCandidates}</div><div class="stat-label">Active Candidates</div></div>
+    `;
+  } catch (e) {
+    document.getElementById('statsGrid').innerHTML = `<div class="card" style="grid-column:1/-1;color:var(--red);">❌ ${e.message}</div>`;
+  }
+};
+
+// ════════════════════════════════════════════════
+//  AUDIT
+// ════════════════════════════════════════════════
+window.loadAudit = async function() {
+  const tbody = document.getElementById('auditBody');
+  try {
+    const r = await fetch(`${API}/api/admin/audit`, { headers: authHeaders() });
+    const logs = await r.json();
+    tbody.innerHTML = logs.map(l => `
+      <tr>
+        <td class="mono xs">${new Date(l.createdAt).toLocaleString()}</td>
+        <td><span class="badge badge-cyan">${l.action}</span></td>
+        <td class="mono xs">${l.voterId || '—'}</td>
+        <td class="xs" style="max-width:200px;color:var(--tx3);">${l.details ? JSON.stringify(l.details).slice(0,60) : '—'}</td>
+        <td class="xs mono">${l.ipAddress || '—'}</td>
+      </tr>
+    `).join('');
+  } catch (e) {
+    tbody.innerHTML = `<tr><td colspan="5" style="color:var(--red);padding:16px;text-align:center;">❌ ${e.message}</td></tr>`;
+  }
+};
+
+// ── Panel switcher ────────────────────────────────────────────────────
+window.showPanel = function(name) {
+  document.querySelectorAll('.section-panel').forEach(el => el.classList.remove('active'));
+  document.getElementById(`panel-${name}`).classList.add('active');
+  document.querySelectorAll('.sidebar-item').forEach(el => el.classList.remove('active'));
+  event.target.classList.add('active');
+
+  if (name === 'voters')     loadVoters();
+  if (name === 'stats')      loadStats();
+  if (name === 'audit')      loadAudit();
+  if (name === 'candidates') loadCandidates();
+};
+
+// Close modals on overlay click
+document.getElementById('candidateModal').addEventListener('click', e => { if(e.target === e.currentTarget) closeModal(); });
+document.getElementById('deleteModal').addEventListener('click', e => { if(e.target === e.currentTarget) closeModal(); });
+
+// Keyboard ESC
+document.addEventListener('keydown', e => { if(e.key === 'Escape') closeModal(); });
+</script>
+</body>
+</html>

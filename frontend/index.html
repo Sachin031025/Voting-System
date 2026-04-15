@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VoteChain — Decentralized Voting & Election Integrity</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🗳️</text></svg>">
+</head>
+<body>
+
+<!-- ── Navbar ──────────────────────────────────── -->
+<nav class="navbar">
+  <div class="navbar-logo">
+    <div class="logo-icon">🗳️</div>
+    VoteChain
+  </div>
+  <ul class="nav-links">
+    <li><a href="index.html" class="active" data-i18n="nav_home">Home</a></li>
+    <li><a href="vote.html" data-i18n="nav_vote">Cast Vote</a></li>
+    <li><a href="dashboard.html" data-i18n="nav_dashboard">Dashboard</a></li>
+    <li><a href="map.html" data-i18n="nav_map">Polling Centers</a></li>
+    <li><a href="blockchain.html" data-i18n="nav_blockchain">Blockchain</a></li>
+    <li><a href="results.html" data-i18n="nav_results">Results</a></li>
+    <li><a href="admin.html">Admin</a></li>
+  </ul>
+  <div class="nav-right">
+    <button class="theme-btn" id="themeBtn" title="Toggle theme">🌙</button>
+    <button class="lang-btn" id="langBtn">தமிழ்</button>
+    <button class="anim-toggle-btn" id="animToggleBtn">⏸ Disable Animations</button>
+    <button id="connectWalletBtn">Connect Wallet</button>
+    <button class="btn btn-secondary btn-sm" id="logoutBtn" style="font-size:12px; padding:6px 14px;">🚪 Logout</button>
+  </div>
+</nav>
+
+<!-- ── Ticker Bar ──────────────────────────────── -->
+<div class="ticker-bar">
+  <div class="ticker-track" id="tickerTrack"></div>
+</div>
+
+<!-- ── Vanta.js Full-Screen Background ──────────── -->
+<div id="vanta-bg"></div>
+
+<!-- ── Hero Section ──────────────────────────────── -->
+<section class="hero-section">
+  <div class="hero-inner">
+    <!-- Left Content -->
+    <div class="hero-left">
+      <span class="label" style="display:inline-block; margin-bottom:20px; animation:fadeUp .5s ease;">🔒 Blockchain Secured · Zero-Knowledge Verified</span>
+      <h1 class="display" style="animation:fadeUp .5s .1s ease both;" data-i18n="hero_title">Your Vote,</h1>
+      <h1 class="display gradient-text" style="animation:fadeUp .5s .2s ease both; margin-bottom:24px;" data-i18n="hero_title2">Your Power</h1>
+      <p class="bd" style="max-width:480px; animation:fadeUp .5s .3s ease both;" data-i18n="hero_subtitle">
+        A tamper-proof, blockchain-secured voting platform that guarantees anonymity, transparency, and verifiable election integrity.
+      </p>
+      <div style="display:flex; gap:16px; flex-wrap:wrap; margin-top:32px; animation:fadeUp .5s .4s ease both;">
+        <a href="login.html" class="btn btn-primary btn-lg">
+          <span>🗳️</span> <span data-i18n="hero_cta">Cast Your Vote</span>
+        </a>
+        <a href="blockchain.html" class="btn btn-secondary btn-lg">
+          <span>🔍</span> <span data-i18n="hero_cta2">Explore Blockchain</span>
+        </a>
+      </div>
+
+      <!-- Live stats row -->
+      <div style="display:flex; gap:32px; margin-top:48px; animation:fadeUp .5s .5s ease both; flex-wrap:wrap;">
+        <div>
+          <div class="stat-number" style="font-size:28px;" data-count="12847" data-suffix="">0</div>
+          <div class="sm" style="color:var(--tx3);" data-i18n="stat_voters">Registered Voters</div>
+        </div>
+        <div>
+          <div class="stat-number" style="font-size:28px;" data-count="8426" data-suffix="">0</div>
+          <div class="sm" style="color:var(--tx3);" data-i18n="stat_votes">Votes Cast</div>
+        </div>
+        <div>
+          <div class="stat-number" style="font-size:28px;" data-count="4" data-suffix="">0</div>
+          <div class="sm" style="color:var(--tx3);" data-i18n="stat_candidates">Candidates</div>
+        </div>
+        <div>
+          <div class="stat-number" style="font-size:28px;" data-count="65" data-suffix="%">0</div>
+          <div class="sm" style="color:var(--tx3);" data-i18n="stat_turnout">Voter Turnout</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right floating cards -->
+    <div class="hero-right">
+      <div class="glass-card" style="padding:32px; position:relative; z-index:2; overflow:visible;">
+        <div class="label" style="margin-bottom:16px;">⚡ Live Election Status</div>
+        <div class="h1" style="margin-bottom:8px;">General Election 2026</div>
+        <div class="bd sm" style="margin-bottom:20px;">Polling closes in <span id="countdown" style="color:var(--accent);">48:32:15</span></div>
+        <div style="display:flex; flex-direction:column; gap:10px;">
+          <div>
+            <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
+              <span class="sm">Arjun Kumar · Progressive Alliance</span>
+              <span class="mono" style="color:var(--accent);">32.6%</span>
+            </div>
+            <div class="progress-bar"><div class="progress-fill" style="width:32.6%"></div></div>
+          </div>
+          <div>
+            <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
+              <span class="sm">Priya Nair · United Reform</span>
+              <span class="mono" style="color:var(--accent2);">28.5%</span>
+            </div>
+            <div class="progress-bar"><div class="progress-fill" style="width:28.5%; background:var(--accent2);"></div></div>
+          </div>
+          <div>
+            <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
+              <span class="sm">Ravi Shankar · National Dev</span>
+              <span class="mono" style="color:var(--gold);">22.4%</span>
+            </div>
+            <div class="progress-bar"><div class="progress-fill gold" style="width:22.4%;"></div></div>
+          </div>
+          <div>
+            <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
+              <span class="sm">Meena Devi · Green Future</span>
+              <span class="mono" style="color:var(--green);">16.5%</span>
+            </div>
+            <div class="progress-bar"><div class="progress-fill green" style="width:16.5%;"></div></div>
+          </div>
+        </div>
+        <a href="results.html" class="btn btn-ghost" style="width:100%; margin-top:16px; justify-content:center;">View Full Results →</a>
+      </div>
+
+      <!-- Floating badge cards -->
+      <div class="float-card" style="position:absolute; top:-20px; right:-10px; z-index:5; animation-delay:0s;">
+        <div class="label" style="font-size:10px;">✅ Last Vote</div>
+        <div class="mono" style="font-size:11px; margin-top:4px; color:var(--accent);">0x7f3e...#8426</div>
+        <div class="xs" style="color:var(--tx3); margin-top:2px;">2 sec ago · confirmed</div>
+      </div>
+      <div class="float-card" style="position:absolute; bottom:-20px; left:-10px; z-index:5;">
+        <div class="label" style="font-size:10px;">🔒 ZK Proof</div>
+        <div class="mono" style="font-size:11px; margin-top:4px; color:var(--green);">VALID</div>
+        <div class="xs" style="color:var(--tx3); margin-top:2px;">Anonymous · Verified</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── How It Works ────────────────────────────── -->
+<section class="section" style="background:var(--bg2); position:relative; z-index:1;">
+  <div class="section-inner">
+    <div class="section-header reveal">
+      <span class="label">How VoteChain Works</span>
+      <h2 class="d2" style="margin-top:12px;">Secure. Transparent. Unstoppable.</h2>
+      <p class="bd" style="max-width:560px; margin:16px auto 0;">Every vote is encrypted, recorded on an immutable blockchain, and verifiable by any observer — without revealing who you voted for.</p>
+    </div>
+
+    <div class="grid-4" style="margin-top:48px;">
+      <!-- Step 1 -->
+      <div class="card card-accent reveal" style="text-align:center; animation-delay:.1s;">
+        <div style="font-size:36px; margin-bottom:16px;">🪪</div>
+        <div class="label" style="margin-bottom:8px;">Step 01</div>
+        <div class="h1" style="margin-bottom:12px;">Identity Verify</div>
+        <p class="bd sm">Authenticate with Voter ID or biometric fingerprint. A one-time anonymous credential is issued.</p>
+      </div>
+      <!-- Step 2 -->
+      <div class="card card-accent reveal" style="text-align:center; animation-delay:.2s;">
+        <div style="font-size:36px; margin-bottom:16px;">🗳️</div>
+        <div class="label" style="margin-bottom:8px;">Step 02</div>
+        <div class="h1" style="margin-bottom:12px;">Cast Ballot</div>
+        <p class="bd sm">Your encrypted vote is broadcast to the blockchain with a zero-knowledge proof ensuring you're eligible.</p>
+      </div>
+      <!-- Step 3 -->
+      <div class="card card-accent reveal" style="text-align:center; animation-delay:.3s;">
+        <div style="font-size:36px; margin-bottom:16px;">⛓️</div>
+        <div class="label" style="margin-bottom:8px;">Step 03</div>
+        <div class="h1" style="margin-bottom:12px;">On-Chain Record</div>
+        <p class="bd sm">Vote is immutably stored on Ethereum. Tallying happens transparently when the election closes.</p>
+      </div>
+      <!-- Step 4 -->
+      <div class="card card-accent reveal" style="text-align:center; animation-delay:.4s;">
+        <div style="font-size:36px; margin-bottom:16px;">🔍</div>
+        <div class="label" style="margin-bottom:8px;">Step 04</div>
+        <div class="h1" style="margin-bottom:12px;">Verify & Audit</div>
+        <p class="bd sm">Every voter gets a receipt. Any observer can audit the full election log in real-time.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── Features Grid ───────────────────────────── -->
+<section class="section" style="position:relative; z-index:1;">
+  <div class="section-inner">
+    <div class="section-header reveal">
+      <span class="label">Platform Features</span>
+      <h2 class="d2" style="margin-top:12px;">Everything a Modern Election Needs</h2>
+    </div>
+
+    <div class="grid-3" style="margin-top:48px;">
+      <div class="card reveal">
+        <div style="font-size:28px; margin-bottom:12px;">🤖</div>
+        <div class="h1" style="margin-bottom:8px;">AI Assistant</div>
+        <p class="bd sm">24/7 multilingual AI chatbot helps voters, answers queries in Tamil & English, guides through the voting process.</p>
+        <div style="margin-top:16px;"><span class="badge badge-cyan">Groq Llama</span> <span class="badge badge-purple">Tamil Support</span></div>
+      </div>
+      <div class="card reveal" style="animation-delay:.1s;">
+        <div style="font-size:28px; margin-bottom:12px;">🗺️</div>
+        <div class="h1" style="margin-bottom:8px;">Polling Center Map</div>
+        <p class="bd sm">Find your nearest polling center using GPS. Live turnout heatmap and center status on interactive map.</p>
+        <div style="margin-top:16px;"><span class="badge badge-green">Live Map</span> <span class="badge badge-gold">GPS Locate</span></div>
+      </div>
+      <div class="card reveal" style="animation-delay:.2s;">
+        <div style="font-size:28px; margin-bottom:12px;">📊</div>
+        <div class="h1" style="margin-bottom:8px;">Live Dashboard</div>
+        <p class="bd sm">Real-time vote counts, turnout trends, candidate comparisons — all updating dynamically as votes come in.</p>
+        <div style="margin-top:16px;"><span class="badge badge-cyan">Real-time</span> <span class="badge badge-purple">Chart.js</span></div>
+      </div>
+      <div class="card reveal" style="animation-delay:.3s;">
+        <div style="font-size:28px; margin-bottom:12px;">👆</div>
+        <div class="h1" style="margin-bottom:8px;">Biometric Auth</div>
+        <p class="bd sm">Simulated fingerprint authentication flow. One vote per person — enforced on-chain with zero-knowledge proofs.</p>
+        <div style="margin-top:16px;"><span class="badge badge-red">Anti-fraud</span> <span class="badge badge-green">ZK Proof</span></div>
+      </div>
+      <div class="card reveal" style="animation-delay:.4s;">
+        <div style="font-size:28px; margin-bottom:12px;">🌐</div>
+        <div class="h1" style="margin-bottom:8px;">Multilingual</div>
+        <p class="bd sm">Full English & Tamil support with dynamic language switching. All UI elements, labels, and instructions translate instantly.</p>
+        <div style="margin-top:16px;"><span class="badge badge-cyan">English</span> <span class="badge badge-purple">தமிழ்</span></div>
+      </div>
+      <div class="card reveal" style="animation-delay:.5s;">
+        <div style="font-size:28px; margin-bottom:12px;">🏅</div>
+        <div class="h1" style="margin-bottom:8px;">NFT Badges</div>
+        <p class="bd sm">Earn VOTE tokens and NFT achievement badges for participating. Bronze → Silver → Gold → Legend tiers.</p>
+        <div style="margin-top:16px;"><span class="badge badge-gold">ERC-721</span> <span class="badge badge-green">ERC-20</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── Agents Section ──────────────────────────── -->
+<section class="section" style="background:var(--bg2); position:relative; z-index:1;">
+  <div class="section-inner">
+    <div class="section-header reveal">
+      <span class="label">Multi-Agent Architecture</span>
+      <h2 class="d2" style="margin-top:12px;">Four Agents, One Secure Election</h2>
+    </div>
+    <div class="grid-2" style="margin-top:48px;">
+      <div class="card reveal" style="border-left:3px solid var(--accent);">
+        <div style="display:flex; align-items:center; gap:12px; margin-bottom:12px;">
+          <div style="width:44px; height:44px; border-radius:50%; background:rgba(0,229,255,.1); display:flex; align-items:center; justify-content:center; font-size:20px;">🪪</div>
+          <div><div class="h1">Identity Agent</div><div class="xs" style="color:var(--tx3);">Voter authentication & credential issuance</div></div>
+        </div>
+        <p class="bd sm">Verifies voter eligibility using ID + biometrics, issues one-time anonymous voting credentials preventing double-voting.</p>
+      </div>
+      <div class="card reveal" style="border-left:3px solid var(--accent2); animation-delay:.1s;">
+        <div style="display:flex; align-items:center; gap:12px; margin-bottom:12px;">
+          <div style="width:44px; height:44px; border-radius:50%; background:rgba(124,58,237,.1); display:flex; align-items:center; justify-content:center; font-size:20px;">🗳️</div>
+          <div><div class="h1">Ballot Agent</div><div class="xs" style="color:var(--tx3);">Encrypted vote recording</div></div>
+        </div>
+        <p class="bd sm">Records votes on-chain with zero-knowledge proofs ensuring vote secrecy while proving it was cast by an eligible voter.</p>
+      </div>
+      <div class="card reveal" style="border-left:3px solid var(--gold); animation-delay:.2s;">
+        <div style="display:flex; align-items:center; gap:12px; margin-bottom:12px;">
+          <div style="width:44px; height:44px; border-radius:50%; background:rgba(251,191,36,.1); display:flex; align-items:center; justify-content:center; font-size:20px;">📊</div>
+          <div><div class="h1">Tallying Agent</div><div class="xs" style="color:var(--tx3);">Transparent vote counting</div></div>
+        </div>
+        <p class="bd sm">Aggregates and decrypts votes only after polling closes, with every step publicly auditable on-chain via threshold cryptography.</p>
+      </div>
+      <div class="card reveal" style="border-left:3px solid var(--green); animation-delay:.3s;">
+        <div style="display:flex; align-items:center; gap:12px; margin-bottom:12px;">
+          <div style="width:44px; height:44px; border-radius:50%; background:rgba(0,230,118,.1); display:flex; align-items:center; justify-content:center; font-size:20px;">🔍</div>
+          <div><div class="h1">Audit & Receipt Agent</div><div class="xs" style="color:var(--tx3);">Verification & audit trails</div></div>
+        </div>
+        <p class="bd sm">Gives each voter a receipt to verify their vote was counted. Generates comprehensive audit trails for observers.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── CTA ─────────────────────────────────────── -->
+<section class="section" style="text-align:center; position:relative; z-index:1;">
+  <div class="section-inner">
+    <div class="reveal" style="max-width:600px; margin:0 auto;">
+      <h2 class="d2" style="margin-bottom:16px;">Ready to Vote?</h2>
+      <p class="bd" style="margin-bottom:32px;">Join thousands of citizens exercising their democratic right on the world's most transparent voting platform.</p>
+      <a href="login.html" class="btn btn-primary btn-lg" style="margin-right:16px;">🗳️ Cast Your Vote Now</a>
+      <a href="register.html" class="btn btn-secondary btn-lg">📝 Register to Vote</a>
+    </div>
+  </div>
+</section>
+
+<!-- ── Footer ──────────────────────────────────── -->
+<footer style="position:relative; z-index:1;">
+  <div class="footer-logo">🗳️ VoteChain</div>
+  <p class="sm" data-i18n="footer_tagline">Blockchain for Transparent Democracies</p>
+  <div class="footer-links">
+    <a href="index.html">Home</a>
+    <a href="vote.html">Vote</a>
+    <a href="dashboard.html">Dashboard</a>
+    <a href="blockchain.html">Explorer</a>
+    <a href="observer.html">Observer Portal</a>
+  </div>
+  <p>© 2026 VoteChain · <span data-i18n="footer_rights">All rights reserved</span></p>
+</footer>
+
+<!-- ── Toast + TX Status containers ───────────── -->
+<div id="toastContainer"></div>
+<div id="txStatus"></div>
+
+<!-- ── Scripts ────────────────────────────────── -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/vanta@latest/dist/vanta.birds.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.7.0/dist/ethers.umd.min.js"></script>
+
+<script>
+  // ── Vanta.js BIRDS Initialization (must run AFTER THREE + Vanta CDN loads) ──
+  (function() {
+    let vantaEffect = null;
+
+    function startVanta() {
+      if (vantaEffect) return; // already running
+      if (typeof VANTA === 'undefined' || !VANTA.BIRDS) {
+        console.warn('⚠ Vanta.js BIRDS not loaded yet');
+        return;
+      }
+      try {
+        const isDark = document.documentElement.getAttribute('data-theme') !== 'light';
+        vantaEffect = VANTA.BIRDS({
+          el: '#vanta-bg',
+          THREE: THREE,
+          mouseControls: true,
+          touchControls: true,
+          gyroControls: false,
+          minHeight: 200.0,
+          minWidth: 200.0,
+          scale: 1.0,
+          scaleMobile: 1.0,
+          backgroundColor: isDark ? 0x080b14 : 0xf0f4ff,
+          color1: 0x00e5ff,
+          color2: 0x7c3aed,
+          colorMode: 'lerp',
+          birdSize: 1.2,
+          wingSpan: 25.0,
+          speedLimit: 4.0,
+          separation: 40.0,
+          alignment: 30.0,
+          cohesion: 25.0,
+          quantity: 3.0
+        });
+        console.log('✅ Vanta BIRDS initialized');
+      } catch (e) {
+        console.error('❌ Vanta init failed:', e);
+      }
+    }
+
+    function stopVanta() {
+      if (vantaEffect) {
+        vantaEffect.destroy();
+        vantaEffect = null;
+        console.log('⏸ Vanta BIRDS stopped');
+      }
+    }
+
+    // Expose hooks for app.js animation toggle
+    window._vcVantaStart = startVanta;
+    window._vcVantaStop  = stopVanta;
+
+    // Only start if animations are not disabled
+    if (!document.body.classList.contains('no-animations')) {
+      startVanta();
+    }
+  })();
+</script>
+
+<script type="module">
+  import { globalInit } from './js/app.js';
+  import { initWalletButton } from './js/web3-connect.js';
+  import { initChatbot } from './js/chatbot.js';
+  import { checkAuth, logout } from './js/auth-guard.js';
+
+  // Auth guard — redirect to login if not authenticated
+  if (!checkAuth()) throw new Error('redirecting');
+
+  globalInit();
+  initWalletButton();
+  initChatbot();
+
+  // Logout button
+  document.getElementById('logoutBtn')?.addEventListener('click', logout);
+
+  // Countdown timer
+  function updateCountdown() {
+    const end = new Date();
+    end.setHours(end.getHours() + 48, 32, 15);
+    const remaining = end - Date.now();
+    const h = Math.floor(remaining / 3600000);
+    const m = Math.floor((remaining % 3600000) / 60000);
+    const s = Math.floor((remaining % 60000) / 1000);
+    const el = document.getElementById('countdown');
+    if (el) el.textContent = `${h.toString().padStart(2,'0')}:${m.toString().padStart(2,'0')}:${s.toString().padStart(2,'0')}`;
+  }
+  setInterval(updateCountdown, 1000);
+  updateCountdown();
+</script>
+</body>
+</html>

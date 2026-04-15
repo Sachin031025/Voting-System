@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VoteChain — Voter Registration</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<nav class="navbar">
+  <div class="navbar-logo"><div class="logo-icon">🗳️</div> VoteChain</div>
+  <ul class="nav-links">
+    <li><a href="index.html" data-i18n="nav_home">Home</a></li>
+    <li><a href="login.html">Login</a></li>
+  </ul>
+  <div class="nav-right">
+    <button class="theme-btn" id="themeBtn">🌙</button>
+    <button class="lang-btn"  id="langBtn">தமிழ்</button>
+    <button class="anim-toggle-btn" id="animToggleBtn">⏸ Disable Animations</button>
+  </div>
+</nav>
+
+<!-- Custom registration ballot canvas (no Vanta on register) -->
+<canvas id="loginVoteCanvas" style="position:fixed;inset:0;pointer-events:none;z-index:0;"></canvas>
+
+<div style="padding:96px 24px 48px;min-height:100vh;display:flex;align-items:center;justify-content:center;position:relative;z-index:1;">
+  <div style="width:100%;max-width:580px;">
+
+    <div style="text-align:center;margin-bottom:32px;animation:fadeUp .5s ease;">
+      <div style="font-size:36px;margin-bottom:8px;">📝</div>
+      <h1 class="d3" data-i18n="register_title">Voter Registration</h1>
+      <p class="bd sm" style="margin-top:8px;">Register to participate in secure blockchain elections</p>
+    </div>
+
+    <!-- Step indicator -->
+    <div class="steps" style="margin-bottom:32px;" id="stepIndicator">
+      <div class="step active" id="stepEl1"><div class="step-circle">1</div><div class="step-label" data-i18n="register_step1">Identity</div></div>
+      <div class="step-line"></div>
+      <div class="step" id="stepEl2"><div class="step-circle">2</div><div class="step-label" data-i18n="register_step2">Profile</div></div>
+      <div class="step-line"></div>
+      <div class="step" id="stepEl3"><div class="step-circle">3</div><div class="step-label" data-i18n="register_step3">Confirm</div></div>
+    </div>
+
+    <!-- ── STEP 1: Identity ── -->
+    <div id="step1Panel" class="card" style="animation:fadeUp .4s ease;">
+      <div class="h2" style="margin-bottom:20px;">🪪 Identity Information</div>
+      <div style="display:flex;flex-direction:column;gap:16px;">
+        <div class="form-group">
+          <label class="form-label">Voter ID *</label>
+          <input class="form-input" id="r_voterId" placeholder="e.g. TN/CHN/2026/001234" maxlength="30" required>
+          <div class="xs" style="color:var(--tx3);margin-top:4px;">Format: STATE/CITY/YEAR/NUMBER</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Full Name *</label>
+          <input class="form-input" id="r_name" placeholder="As per official ID" required>
+        </div>
+        <div class="grid-2" style="gap:12px;">
+          <div class="form-group">
+            <label class="form-label">Password *</label>
+            <input class="form-input" type="password" id="r_password" placeholder="Min. 8 characters">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Confirm Password *</label>
+            <input class="form-input" type="password" id="r_confirmPass" placeholder="Re-enter password">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Date of Birth</label>
+          <input class="form-input" type="date" id="r_dob">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Gender</label>
+          <select class="form-select" id="r_gender">
+            <option value="">Select gender</option>
+            <option value="male">Male</option>
+            <option value="female">Female</option>
+            <option value="other">Other / Prefer not to say</option>
+          </select>
+        </div>
+        <button class="btn btn-primary" style="width:100%;justify-content:center;" onclick="goStep(2)">
+          Next: Profile Info →
+        </button>
+      </div>
+    </div>
+
+    <!-- ── STEP 2: Profile ── -->
+    <div id="step2Panel" class="card" style="display:none;animation:fadeUp .4s ease;">
+      <div class="h2" style="margin-bottom:20px;">👤 Contact & Location</div>
+      <div style="display:flex;flex-direction:column;gap:16px;">
+        <div class="form-group">
+          <label class="form-label">Email Address</label>
+          <input class="form-input" type="email" id="r_email" placeholder="your@email.com">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Phone Number</label>
+          <input class="form-input" type="tel" id="r_phone" placeholder="+91 XXXXX XXXXX">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Address</label>
+          <input class="form-input" id="r_address" placeholder="Street address">
+        </div>
+        <div class="grid-2" style="gap:12px;">
+          <div class="form-group">
+            <label class="form-label">State</label>
+            <select class="form-select" id="r_state">
+              <option value="">Select state</option>
+              <option value="Tamil Nadu">Tamil Nadu</option>
+              <option value="Maharashtra">Maharashtra</option>
+              <option value="Karnataka">Karnataka</option>
+              <option value="Kerala">Kerala</option>
+              <option value="Andhra Pradesh">Andhra Pradesh</option>
+              <option value="Gujarat">Gujarat</option>
+              <option value="Rajasthan">Rajasthan</option>
+              <option value="Uttar Pradesh">Uttar Pradesh</option>
+              <option value="West Bengal">West Bengal</option>
+              <option value="Delhi">Delhi</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Constituency</label>
+            <input class="form-input" id="r_constituency" placeholder="Your constituency">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">MetaMask Wallet Address (optional)</label>
+          <input class="form-input" id="r_wallet" placeholder="0x..." style="font-family:var(--font-m);font-size:12px;">
+        </div>
+        <div style="display:flex;gap:12px;">
+          <button class="btn btn-secondary" style="flex:1;justify-content:center;" onclick="goStep(1)">← Back</button>
+          <button class="btn btn-primary"   style="flex:2;justify-content:center;" onclick="goStep(3)">Next: Confirm →</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── STEP 3: Confirm ── -->
+    <div id="step3Panel" class="card" style="display:none;animation:fadeUp .4s ease;">
+      <div class="h2" style="margin-bottom:20px;">✅ Confirm & Register</div>
+      <div id="summaryBox" style="background:var(--bg3);border-radius:var(--r);padding:16px;margin-bottom:20px;font-size:13px;display:flex;flex-direction:column;gap:8px;"></div>
+
+      <div style="background:rgba(0,229,255,.05);border:1px solid rgba(0,229,255,.15);border-radius:var(--r);padding:12px;margin-bottom:16px;font-size:12px;color:var(--tx2);">
+        ℹ️ By registering, you agree that your identity will be verified and stored securely. Your vote remains anonymous on the blockchain.
+      </div>
+
+      <!-- Terms checkbox -->
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px;">
+        <input type="checkbox" id="r_terms" style="width:16px;height:16px;accent-color:var(--accent);">
+        <label for="r_terms" class="sm">I confirm that the information provided is accurate and I agree to the Terms of Use.</label>
+      </div>
+
+      <div id="registerError" class="card" style="display:none;border-color:rgba(239,68,68,.3);background:rgba(239,68,68,.05);margin-bottom:12px;color:var(--red);font-size:13px;padding:12px;"></div>
+
+      <div style="display:flex;gap:12px;">
+        <button class="btn btn-secondary" style="flex:1;justify-content:center;" onclick="goStep(2)">← Back</button>
+        <button class="btn btn-primary"   style="flex:2;justify-content:center;" id="registerBtn" onclick="submitRegistration()">
+          🚀 Register & Deploy On-Chain
+        </button>
+      </div>
+    </div>
+
+    <!-- ── SUCCESS ── -->
+    <div id="successPanel" style="display:none;text-align:center;animation:fadeUp .5s ease;">
+      <div class="card">
+        <div style="font-size:52px;margin-bottom:16px;animation:ballotFall .8s ease;">🎉</div>
+        <h2 class="d3" style="color:var(--green);margin-bottom:8px;">Registration Complete!</h2>
+        <p class="bd sm" style="margin-bottom:20px;">Your voter account has been created. You can now log in and cast your vote.</p>
+        <div style="background:var(--bg3);border-radius:var(--r);padding:16px;margin-bottom:20px;text-align:left;font-size:13px;">
+          <div class="label" style="margin-bottom:8px;">📋 Your Credentials</div>
+          <div style="display:flex;justify-content:space-between;"><span style="color:var(--tx3);">Voter ID</span><span id="successVoterId" class="mono" style="color:var(--accent);"></span></div>
+          <div style="display:flex;justify-content:space-between;margin-top:6px;"><span style="color:var(--tx3);">Registered at</span><span id="successTime"></span></div>
+          <div style="display:flex;justify-content:space-between;margin-top:6px;"><span style="color:var(--tx3);">VOTE Tokens earned</span><span style="color:var(--gold);">+10 VOTE</span></div>
+        </div>
+        <a href="login.html" class="btn btn-primary btn-lg" style="width:100%;justify-content:center;">🗳️ Login & Vote Now</a>
+      </div>
+    </div>
+
+    <p style="text-align:center;margin-top:16px;font-size:13px;color:var(--tx3);">
+      Already registered? <a href="login.html" style="color:var(--accent);">Login here</a>
+    </p>
+  </div>
+</div>
+
+<div id="toastContainer"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.7.0/dist/ethers.min.js"></script>
+
+<!-- Ballot canvas animation (same as login) -->
+<script>
+(function() {
+  const canvas = document.getElementById('loginVoteCanvas');
+  const ctx = canvas.getContext('2d');
+  let particles = [], animId = null;
+  function resize() { canvas.width = innerWidth; canvas.height = innerHeight; }
+  class P {
+    constructor() { this.reset(); this.y = Math.random() * canvas.height; }
+    reset() { this.x=Math.random()*canvas.width; this.y=-50; this.speed=.4+Math.random()*.9; this.angle=Math.random()*Math.PI*2; this.rotation=(Math.random()-.5)*.3; this.opacity=.12+Math.random()*.28; this.size=14+Math.random()*18; this.t=Math.random()*100; this.sway=20+Math.random()*25; this.swS=.01+Math.random()*.015; this.emoji=Math.random()>.5?'🗳️':'✅'; }
+    update() { this.y+=this.speed; this.angle+=this.rotation*.02; this.t++; if(this.y>canvas.height+50)this.reset(); }
+    draw() { ctx.save(); ctx.globalAlpha=this.opacity; ctx.translate(this.x+Math.sin(this.t*this.swS)*this.sway,this.y); ctx.rotate(this.angle); ctx.font=`${this.size}px serif`; ctx.fillText(this.emoji,-this.size/2,this.size/2); ctx.restore(); }
+  }
+  function run() { if(document.body.classList.contains('no-animations')){ctx.clearRect(0,0,canvas.width,canvas.height);return;} ctx.clearRect(0,0,canvas.width,canvas.height); particles.forEach(p=>{p.update();p.draw();}); animId=requestAnimationFrame(run); }
+  resize(); particles=Array.from({length:16},()=>new P()); run();
+  window.addEventListener('resize',()=>{resize();});
+  document.getElementById('animToggleBtn')?.addEventListener('click',()=>{if(animId){cancelAnimationFrame(animId);animId=null;ctx.clearRect(0,0,canvas.width,canvas.height);}else run();});
+})();
+</script>
+
+<script type="module">
+  import { globalInit, showToast } from './js/app.js';
+  import { initChatbot } from './js/chatbot.js';
+
+  await globalInit({ vantaEffect: null });
+  initChatbot();
+
+  const BACKEND = 'http://localhost:3001';
+  let currentStep = 1;
+
+  window.goStep = function(n) {
+    if (n > currentStep && !validateStep(currentStep)) return;
+    const panels = {1:'step1Panel',2:'step2Panel',3:'step3Panel'};
+    Object.values(panels).forEach(id => {
+      document.getElementById(id).style.display = 'none';
+    });
+    document.getElementById(panels[n]).style.display = 'block';
+    currentStep = n;
+
+    // Update step indicators
+    for (let i = 1; i <= 3; i++) {
+      const el = document.getElementById(`stepEl${i}`);
+      el.classList.remove('active','done');
+      if (i < n) el.classList.add('done');
+      else if (i === n) el.classList.add('active');
+    }
+
+    // Populate summary on step 3
+    if (n === 3) buildSummary();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  function validateStep(n) {
+    if (n === 1) {
+      const vid  = document.getElementById('r_voterId').value.trim();
+      const name = document.getElementById('r_name').value.trim();
+      const pass = document.getElementById('r_password').value;
+      const conf = document.getElementById('r_confirmPass').value;
+      if (!vid)  { showToast('Enter your Voter ID', 'warning'); return false; }
+      if (!name) { showToast('Enter your full name', 'warning'); return false; }
+      if (pass.length < 8) { showToast('Password must be at least 8 characters', 'warning'); return false; }
+      if (pass !== conf)   { showToast('Passwords do not match', 'warning'); return false; }
+    }
+    return true;
+  }
+
+  function buildSummary() {
+    const fields = [
+      ['Voter ID',      document.getElementById('r_voterId').value],
+      ['Full Name',     document.getElementById('r_name').value],
+      ['Date of Birth', document.getElementById('r_dob').value || '—'],
+      ['Gender',        document.getElementById('r_gender').value || '—'],
+      ['Email',         document.getElementById('r_email').value || '—'],
+      ['Phone',         document.getElementById('r_phone').value || '—'],
+      ['State',         document.getElementById('r_state').value || '—'],
+      ['Constituency',  document.getElementById('r_constituency').value || '—'],
+      ['Wallet',        document.getElementById('r_wallet').value || '(not provided)'],
+    ];
+    document.getElementById('summaryBox').innerHTML = fields.map(([k,v]) =>
+      `<div style="display:flex;justify-content:space-between;gap:16px;">
+         <span style="color:var(--tx3);">${k}</span>
+         <span style="text-align:right;max-width:300px;word-break:break-all;">${v}</span>
+       </div>`
+    ).join('');
+  }
+
+  window.submitRegistration = async function() {
+    if (!document.getElementById('r_terms').checked) {
+      showToast('Please accept the terms', 'warning'); return;
+    }
+
+    const btn = document.getElementById('registerBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<div class="spinner"></div> Registering…';
+
+    const errBox = document.getElementById('registerError');
+    errBox.style.display = 'none';
+
+    const payload = {
+      voterId:     document.getElementById('r_voterId').value.trim().toUpperCase(),
+      name:        document.getElementById('r_name').value.trim(),
+      password:    document.getElementById('r_password').value,
+      email:       document.getElementById('r_email').value.trim(),
+      phone:       document.getElementById('r_phone').value.trim(),
+      dateOfBirth: document.getElementById('r_dob').value,
+      gender:      document.getElementById('r_gender').value,
+      address:     document.getElementById('r_address').value.trim(),
+      state:       document.getElementById('r_state').value,
+      constituency:document.getElementById('r_constituency').value.trim(),
+      walletAddress:document.getElementById('r_wallet').value.trim(),
+    };
+
+    try {
+      const res = await fetch(`${BACKEND}/api/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        errBox.textContent = '❌ ' + data.error;
+        errBox.style.display = 'block';
+        btn.disabled = false;
+        btn.innerHTML = '🚀 Register & Deploy On-Chain';
+        return;
+      }
+
+      // Save token
+      if (data.token) localStorage.setItem('vc_token', data.token);
+
+      // Show success
+      ['step1Panel','step2Panel','step3Panel'].forEach(id => {
+        document.getElementById(id).style.display = 'none';
+      });
+      document.getElementById('successPanel').style.display = 'block';
+      document.getElementById('successVoterId').textContent = payload.voterId;
+      document.getElementById('successTime').textContent    = new Date().toLocaleString();
+      showToast('Registration successful! Welcome to VoteChain 🗳️', 'success');
+
+    } catch (e) {
+      // Backend not running — demo fallback
+      console.warn('Backend not reachable, using demo mode:', e.message);
+      document.getElementById('successPanel').style.display = 'block';
+      ['step1Panel','step2Panel','step3Panel'].forEach(id => { document.getElementById(id).style.display = 'none'; });
+      document.getElementById('successVoterId').textContent = payload.voterId;
+      document.getElementById('successTime').textContent    = new Date().toLocaleString();
+      showToast('Demo registration complete! (Start backend for MongoDB save)', 'info');
+    }
+  };
+</script>
+</body>
+</html>

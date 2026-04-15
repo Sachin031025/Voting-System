@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VoteChain — Secure Voter Login</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- Navbar -->
+<nav class="navbar">
+  <div class="navbar-logo"><div class="logo-icon">🗳️</div> VoteChain</div>
+  <ul class="nav-links">
+    <li><a href="index.html" data-i18n="nav_home">Home</a></li>
+    <li><a href="vote.html" data-i18n="nav_vote">Cast Vote</a></li>
+    <li><a href="dashboard.html" data-i18n="nav_dashboard">Dashboard</a></li>
+  </ul>
+  <div class="nav-right">
+    <button class="theme-btn" id="themeBtn">🌙</button>
+    <button class="lang-btn" id="langBtn">தமிழ்</button>
+    <button class="anim-toggle-btn" id="animToggleBtn">⏸ Disable Animations</button>
+    <button id="connectWalletBtn">Connect Wallet</button>
+  </div>
+</nav>
+
+<!-- Voting-Themed Custom Canvas Animation (replaces Vanta on this page) -->
+<canvas id="loginVoteCanvas"></canvas>
+
+<!-- Auth Page -->
+<div class="auth-page">
+  <div class="auth-card" style="max-width:520px;">
+
+    <!-- Logo -->
+    <div style="text-align:center; margin-bottom:28px;">
+      <div style="font-size:40px; margin-bottom:8px; animation:ballotFall .8s ease;">🗳️</div>
+      <h1 class="d3" data-i18n="login_title">Secure Voter Login</h1>
+      <p class="bd sm" style="margin-top:8px;" data-i18n="login_subtitle">Verify your identity to access the voting system</p>
+    </div>
+
+    <!-- Tabs -->
+    <div class="auth-tabs" style="display:grid; grid-template-columns: 1fr 1fr; gap:4px; margin-bottom: 24px; padding: 4px; background: rgba(0,0,0,0.2); border-radius: var(--r);">
+      <div class="auth-tab active" id="tabId" onclick="switchTab('id')" data-i18n="login_voter_id">Voter</div>
+      <div class="auth-tab" id="tabFp" onclick="switchTab('fp')" data-i18n="login_fingerprint">Biometric</div>
+    </div>
+
+    <!-- Voter ID Login -->
+    <div id="idLoginForm">
+      <div style="display:flex; flex-direction:column; gap:16px;">
+        <div class="form-group">
+          <label class="form-label">🪪 <span data-i18n="login_voter_id">Voter ID</span></label>
+          <input class="form-input" type="text" id="voterIdInput" placeholder="e.g. TN/CHN/2026/001234" data-i18n="login_enter_id" maxlength="32">
+        </div>
+        <div class="form-group">
+          <label class="form-label">🔒 <span data-i18n="login_password">Password</span></label>
+          <div style="position:relative;">
+            <input class="form-input" type="password" id="passwordInput" placeholder="Enter your password" id="passInput">
+            <button onclick="togglePass()" style="position:absolute; right:12px; top:50%; transform:translateY(-50%); background:none; border:none; color:var(--tx3); cursor:pointer;">👁</button>
+          </div>
+        </div>
+
+        <!-- Verification step indicator -->
+        <div id="verifyStep" style="display:none;">
+          <div class="steps">
+            <div class="step active" id="step1">
+              <div class="step-circle">1</div>
+              <div class="step-label" data-i18n="register_step1">Identity</div>
+            </div>
+            <div class="step-line"></div>
+            <div class="step" id="step2">
+              <div class="step-circle">2</div>
+              <div class="step-label">Verify</div>
+            </div>
+            <div class="step-line"></div>
+            <div class="step" id="step3">
+              <div class="step-circle">✓</div>
+              <div class="step-label">Access</div>
+            </div>
+          </div>
+        </div>
+
+        <button class="btn btn-primary" style="width:100%; justify-content:center; padding:14px;" onclick="loginWithId()" id="loginBtn">
+          <span>🔐</span> <span data-i18n="login_btn">Authenticate</span>
+        </button>
+
+        <div style="text-align:center; font-size:13px; color:var(--tx3);">
+          Don't have an account? <a href="register.html" style="color:var(--accent);">Register to vote</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Fingerprint Login -->
+    <div id="fpLoginForm" style="display:none;">
+      <div class="fingerprint-scanner">
+        <p class="bd sm" style="text-align:center; margin-bottom:8px;" data-i18n="login_scan">Place your finger on the scanner below</p>
+
+        <!-- Fingerprint SVG Circle -->
+        <div class="fp-circle" id="fpCircle" onclick="startFPScan()">
+          <div class="fp-scan-line"></div>
+          <svg width="60" height="60" viewBox="0 0 60 60" fill="none" xmlns="http://www.w3.org/2000/svg" id="fpSvg">
+            <!-- Fingerprint pattern -->
+            <circle cx="30" cy="30" r="22" stroke="rgba(0,229,255,0.3)" stroke-width="1.5" stroke-dasharray="4 2"/>
+            <path d="M30 12 C20 12 14 20 14 30 C14 40 20 46 30 46" stroke="rgba(0,229,255,0.5)" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-dasharray="60" stroke-dashoffset="60" class="fp-path"/>
+            <path d="M30 18 C22 18 18 23 18 30 C18 37 22 41 30 41" stroke="rgba(0,229,255,0.6)" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-dasharray="50" stroke-dashoffset="50" class="fp-path"/>
+            <path d="M30 24 C25 24 22 27 22 30 C22 33 25 36 30 36" stroke="rgba(0,229,255,0.7)" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-dasharray="30" stroke-dashoffset="30" class="fp-path"/>
+            <circle cx="30" cy="30" r="3" fill="rgba(0,229,255,0.8)"/>
+          </svg>
+        </div>
+
+        <div id="fpStatus" class="sm" style="color:var(--tx3); text-align:center;" data-i18n="login_scan">Click to scan fingerprint</div>
+
+        <div id="fpProgress" style="width:100%; display:none;">
+          <div class="progress-bar" style="margin-bottom:8px;">
+            <div class="progress-fill" id="fpBar" style="width:0%; transition:width .1s;"></div>
+          </div>
+          <div class="sm" style="color:var(--tx3); text-align:center;" id="fpPct">0%</div>
+        </div>
+
+        <button class="btn btn-primary" style="width:100%; justify-content:center;" onclick="startFPScan()" id="fpScanBtn" data-i18n="login_scan">
+          👆 Scan Fingerprint
+        </button>
+      </div>
+    </div>
+
+
+
+    <!-- Success State (hidden until verified) -->
+    <div id="verifiedState" style="display:none; text-align:center; padding:20px;">
+      <div style="font-size:48px; animation:ballotFall .6s ease; margin-bottom:16px;">✅</div>
+      <h3 class="d3" style="color:var(--green); margin-bottom:8px;" data-i18n="login_verified">Identity Verified!</h3>
+      <p class="bd sm" style="margin-bottom:24px;">Redirecting to the voting system...</p>
+      <div class="spinner" style="margin:0 auto;"></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Toast container -->
+<div id="toastContainer"></div>
+
+<!-- Scripts -->
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.7.0/dist/ethers.umd.min.js"></script>
+<script type="module">
+  import { globalInit, showToast } from './js/app.js';
+  import { initWalletButton, connectWallet } from './js/web3-connect.js';
+  import { initChatbot } from './js/chatbot.js';
+
+  globalInit(); // No Vanta on login page — custom animation instead
+  initWalletButton();
+  initChatbot();
+
+  // ── Custom Voting Canvas Animation ──────────────
+  const canvas = document.getElementById('loginVoteCanvas');
+  const ctx2d = canvas.getContext('2d');
+  let particles = [];
+  let animId = null;
+
+  function resizeCanvas() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+
+  class BallotParticle {
+    constructor() { this.reset(); }
+    reset() {
+      this.x = Math.random() * canvas.width;
+      this.y = -60;
+      this.speed = .5 + Math.random() * 1;
+      this.rotation = (Math.random() - .5) * .3;
+      this.angle = Math.random() * Math.PI * 2;
+      this.opacity = .15 + Math.random() * .35;
+      this.size = 16 + Math.random() * 20;
+      this.type = Math.random() > .5 ? 'ballot' : 'check';
+      this.swayAmp = 20 + Math.random() * 30;
+      this.swaySpeed = .01 + Math.random() * .02;
+      this.t = Math.random() * 100;
+    }
+    draw() {
+      ctx2d.save();
+      ctx2d.globalAlpha = this.opacity;
+      ctx2d.translate(this.x + Math.sin(this.t * this.swaySpeed) * this.swayAmp, this.y);
+      ctx2d.rotate(this.angle);
+      ctx2d.font = `${this.size}px serif`;
+      ctx2d.fillText(this.type === 'ballot' ? '🗳️' : '✅', -this.size/2, this.size/2);
+      ctx2d.restore();
+    }
+    update() {
+      this.y += this.speed;
+      this.angle += this.rotation * .02;
+      this.t++;
+      if (this.y > canvas.height + 60) this.reset();
+    }
+  }
+
+  function initParticles() {
+    particles = Array.from({length: 20}, () => {
+      const p = new BallotParticle();
+      p.y = Math.random() * canvas.height; // start scattered
+      return p;
+    });
+  }
+
+  function animateParticles() {
+    if (document.body.classList.contains('no-animations')) { ctx2d.clearRect(0,0,canvas.width,canvas.height); return; }
+    ctx2d.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Subtle radial gradient BG tint
+    const grad = ctx2d.createRadialGradient(canvas.width/2, canvas.height/2, 0, canvas.width/2, canvas.height/2, canvas.width*.7);
+    grad.addColorStop(0, 'rgba(0,229,255,0.03)');
+    grad.addColorStop(1, 'rgba(124,58,237,0.02)');
+    ctx2d.fillStyle = grad;
+    ctx2d.fillRect(0, 0, canvas.width, canvas.height);
+
+    particles.forEach(p => { p.update(); p.draw(); });
+    animId = requestAnimationFrame(animateParticles);
+  }
+
+  resizeCanvas();
+  initParticles();
+  animateParticles();
+  window.addEventListener('resize', () => { resizeCanvas(); initParticles(); });
+
+  // Disable animation toggle
+  document.getElementById('animToggleBtn').addEventListener('click', () => {
+    if (animId) { cancelAnimationFrame(animId); animId = null; ctx2d.clearRect(0,0,canvas.width,canvas.height); }
+    else animateParticles();
+  });
+
+  // ── Tab switch ─────────────────────────────────
+  window.switchTab = function(tab) {
+    document.getElementById('tabId').classList.toggle('active', tab === 'id');
+    document.getElementById('tabFp').classList.toggle('active', tab === 'fp');
+    document.getElementById('idLoginForm').style.display = tab === 'id' ? 'block' : 'none';
+    document.getElementById('fpLoginForm').style.display = tab === 'fp' ? 'block' : 'none';
+  };
+
+
+  // ── ID Login ────────────────────────────────────
+  window.loginWithId = async function() {
+    const id = document.getElementById('voterIdInput').value.trim();
+    const pass = document.getElementById('passwordInput').value;
+    if (!id) { showToast('Please enter your Voter ID', 'warning'); return; }
+    if (!pass) { showToast('Please enter your password', 'warning'); return; }
+
+    const btn = document.getElementById('loginBtn');
+    btn.innerHTML = '<div class="spinner"></div> Verifying…';
+    btn.disabled = true;
+
+    // Show step indicator
+    document.getElementById('verifyStep').style.display = 'block';
+
+    // Simulate step-by-step verification
+    await delay(800);
+    activateStep('step2');
+    await delay(800);
+    activateStep('step3');
+    await delay(600);
+
+    showSuccess();
+  };
+
+  // ── Fingerprint Scan ────────────────────────────
+  window.startFPScan = function() {
+    const circle = document.getElementById('fpCircle');
+    const status = document.getElementById('fpStatus');
+    const progress = document.getElementById('fpProgress');
+    const bar = document.getElementById('fpBar');
+    const pct = document.getElementById('fpPct');
+    const scanBtn = document.getElementById('fpScanBtn');
+
+    circle.classList.add('scanning');
+    status.textContent = 'Scanning fingerprint…';
+    status.style.color = 'var(--accent)';
+    progress.style.display = 'block';
+    scanBtn.disabled = true;
+
+    // Animate fingerprint SVG paths
+    document.querySelectorAll('.fp-path').forEach((p, i) => {
+      p.style.transition = `stroke-dashoffset ${.8 + i * .3}s ease ${i * .2}s`;
+      p.style.strokeDashoffset = '0';
+    });
+
+    let pctVal = 0;
+    const interval = setInterval(() => {
+      pctVal += 2 + Math.random() * 3;
+      if (pctVal >= 100) { pctVal = 100; clearInterval(interval); }
+      bar.style.width = pctVal + '%';
+      pct.textContent = Math.floor(pctVal) + '%';
+      if (pctVal >= 100) {
+        circle.classList.remove('scanning');
+        circle.classList.add('success');
+        status.textContent = '✅ Fingerprint Verified!';
+        status.style.color = 'var(--green)';
+        setTimeout(showSuccess, 600);
+      }
+    }, 60);
+  };
+
+  function showSuccess() {
+    document.getElementById('idLoginForm').style.display = 'none';
+    document.getElementById('fpLoginForm').style.display = 'none';
+    document.getElementById('verifyStep').style.display = 'none';
+    document.getElementById('verifiedState').style.display = 'block';
+    showToast('Identity verified! Welcome to VoteChain 🗳️', 'success');
+    sessionStorage.setItem('vc_authenticated', '1');
+    const dest = sessionStorage.getItem('vc_redirect_after_login') || 'index.html';
+    sessionStorage.removeItem('vc_redirect_after_login');
+    setTimeout(() => { window.location.href = dest; }, 2000);
+  }
+
+  function activateStep(id) {
+    const step = document.getElementById(id);
+    if (step) {
+      step.classList.add('active');
+      step.classList.add('done');
+    }
+  }
+
+  function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+  window.togglePass = function() {
+    const inp = document.getElementById('passwordInput');
+    inp.type = inp.type === 'password' ? 'text' : 'password';
+  };
+</script>
+</body>
+</html>
